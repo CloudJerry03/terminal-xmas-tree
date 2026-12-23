@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>반짝이는 터미널 트리</title>
-<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. ASCII 문자로 그린 3D 트리가 천천히 회전하고, 빨간 전구와 촘촘한 문자로 된 금색 오각별이 반짝이며 눈이 내린다. 곰이 나타나 별을 먹고 갔다가 빨간 하트를 들고 돌아와 대신 달아 준다. Terminal-style rotating 3D ASCII Christmas tree with twinkling red lights, a gold star and falling snow.">
+<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. ASCII 문자로 그린 3D 트리가 천천히 회전하고, 빨간 전구와 촘촘한 문자로 된 금색 오각별이 반짝이며 눈이 내린다. 흉터 있는 거대곰이 별을 먹고 가면 작은 곰이 빨간 하트를 대신 달아 준다. Terminal-style rotating 3D ASCII Christmas tree with twinkling red lights, a gold star and falling snow.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -18,7 +18,7 @@ i{display:inline-block;width:.6em;height:1.1em;background:#b9d3c2;vertical-align
 @media(prefers-reduced-motion:reduce){i{animation:none}}
 </style></head><body>
 <p><b>~ $</b> ./tree --twinkle</p>
-<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이며 천천히 회전하고 눈이 내리는 ASCII 크리스마스 트리. 곰이 별을 먹고 갔다가 빨간 하트를 달아 준다"></canvas></main>
+<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이며 천천히 회전하고 눈이 내리는 ASCII 크리스마스 트리. 흉터 있는 거대곰이 별을 먹고 가면 작은 곰이 빨간 하트를 달아 준다"></canvas></main>
 <h1>Merry Christmas</h1>
 <p><b>~ $</b> <span id="cmd"></span><i></i></p>
 <script>
@@ -28,7 +28,7 @@ const COLS=84;                 // 가로 글자 수 (클수록 촘촘함)
 const TURN=14;                 // 한 바퀴 도는 시간(초)
 const TIERS=5, LIGHTS=44;      // 층 수, 트리 전체 전구 수 (절반쯤은 뒤쪽에 가려진다)
 const SNOW=130;                // 눈송이 수
-const BEAR_AT=5, BEAR_BACK=10;  // 곰이 처음 오는 시각, 떠난 뒤 다시 올 때까지(초)
+const BEAR_AT=5, BEAR_BACK=10;  // 거대곰이 오는 시각, 떠난 뒤 작은 곰이 올 때까지(초)
 const CHARS='.:-=+*#%@';       // 어두움 → 밝음. 같은 밝기는 늘 같은 문자
 const COLOR='255,48,44', STAR_COLOR='255,200,60';
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -61,13 +61,13 @@ for(let e=0;e<10;e++){
   for(let u=0;u<=1.001;u+=.04)for(let w=0;w<=1-u+.001;w+=.04)for(const f of[1,-1])
     starPts.push([ax*u+bx*w,STAR_Y+ay*u+by*w,f*.13*(1-u-w),e%2?.58:.92]);
 }
-// 하트: 곰이 별 대신 달아 주는 장식
+// 하트: 작은 곰이 별 대신 달아 주는 장식
 const heartPts=[];
 for(let x=-1.12;x<=1.12;x+=.04)for(let y=-1.1;y<=.95;y+=.05){
   const lobe=1-((Math.abs(x)-.54)**2+(y-.36)**2)/.31, tip=y<.36?1-Math.abs(x)/(1.08*Math.pow(Math.max(.001,(y+1.1)/1.46),.8)):-1, q=Math.max(lobe,tip);
   if(q>0)heartPts.push([x*.4,y*.4,.13*Math.sqrt(q),.66-.18*x+.14*y]);
 }
-const BS=1.35; // 곰 크기
+const GIANT=1.95, SMALL=1.35; // 별 먹는 거대곰, 하트 들고 오는 작은 곰의 크기
 // 곰: 머리 가운데를 (0,0)으로 둔 타원체들 [x,y,z, 반지름x,y,z, 재질]
 const bearBody=b=>{
   const w=Math.sin(b.step)*.05,h=b.hx,k=b.look*.06;
@@ -96,7 +96,7 @@ const glowOf=k=>{const s=document.createElement('canvas');s.width=s.height=128;c
 glow.red=glowOf(COLOR);glow.star=glowOf(STAR_COLOR);glow.snow=glowOf('225,240,255');
 const L=CHARS.length;
 const INK=[v=>`hsl(${150-v*14} 58% ${11+v*47}%)`,v=>`hsl(26 45% ${14+v*36}%)`,v=>`hsl(165 12% ${16+v*66}%)`,v=>`hsl(${38+v*12} 95% ${22+v*56}%)`,
-  v=>`hsl(${24+v*6} 55% ${15+v*42}%)`,v=>`hsl(36 60% ${30+v*50}%)`,v=>`hsl(${358+v*4} 88% ${22+v*46}%)`];
+  v=>`hsl(${24+v*6} 55% ${15+v*42}%)`,v=>`hsl(36 60% ${30+v*50}%)`,v=>`hsl(${358+v*4} 88% ${22+v*46}%)`,v=>`hsl(12 85% ${50+v*35}%)`];
 const size=()=>{
   const m=cv.parentElement.getBoundingClientRect(),W=m.width,H=m.height;if(!W||!H)return; // 트리는 main 안에, 눈은 화면 전체에
   dpr=Math.min(devicePixelRatio||1,3);
@@ -108,7 +108,8 @@ const size=()=>{
   atlas=INK.flatMap(ink=>[...CHARS].map((ch,l)=>{const s=document.createElement('canvas');s.width=sw;s.height=sh;const x=s.getContext('2d');
     x.font=`bold ${fs*dpr}px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=ink(l/(L-1));x.fillText(ch,sw/2,sh/2);return s}));
 };
-const at=(r,c)=>[ox+(c-MID)*cw,oy+(r+.5)*lh];
+let jolt=0; // 거대곰이 걸을 때 쿵쿵 울리는 정도
+const at=(r,c)=>[ox+(c-MID)*cw,oy+jolt+(r+.5)*lh];
 const text=(ch,r,c,color,a,k=1)=>{const [x,y]=at(r,c);g.globalAlpha=a;g.font=`bold ${fs*k}px ${FONT}`;g.fillStyle=color;g.fillText(ch,x,y);g.globalAlpha=1};
 const halo=(img,x,y,rad,a)=>{g.globalAlpha=a;g.drawImage(img,x-rad,y-rad,rad*2,rad*2);g.globalAlpha=1};
 const cell=(x,y,z)=>[Math.round(FLOOR-(y*CT-z*ST)/V),Math.round(MID+x/U)];
@@ -126,9 +127,9 @@ const snow=(t,near)=>{
 // 이야기: 걸어오기 → 오르기 → 꼭대기에서 할 일 → 내려가기 → 떠나기
 const STEPS=[2,2.2,2.8,1.6,2], VISIT=STEPS.reduce((a,b)=>a+b), BACK_AT=BEAR_AT+VISIT+BEAR_BACK, BITES=[.6,1.2,1.8];
 const ease=v=>v*v*(3-2*v), mix=(a,b,v)=>a+(b-a)*v, clamp=v=>Math.max(0,Math.min(1,v));
-const PERCH=[.64,STAR_Y], GROUND=[.95,.98];
 const story=t=>{
-  const second=t>=BACK_AT, u=t-(second?BACK_AT:BEAR_AT), away=cv.clientWidth/2/cw*U+.6;
+  const second=t>=BACK_AT, u=t-(second?BACK_AT:BEAR_AT), BS=second?SMALL:GIANT, away=cv.clientWidth/2/cw*U+.45*BS;
+  const PERCH=[second?.64:.84,STAR_Y-(second?0:.06)], GROUND=[.95,.73*BS];
   const perchT=u-STEPS[0]-STEPS[1];             // 꼭대기에 도착한 뒤 지난 시간
   const bites=second?3:BITES.filter(b=>perchT>=b).length;
   const placed=second?ease(clamp((perchT-.4)/.9)):0;
@@ -140,7 +141,8 @@ const story=t=>{
     let lunge=0,open=false;
     if(i===2&&!second)BITES.forEach((b,k)=>{const w=clamp(1-Math.abs(q-b)/.28);lunge=Math.max(lunge,w*(.18+k*.1));if(w>0&&q<b)open=true});
     const chew=!second&&i===2&&q>BITES[0]&&!open;
-    bear={x,y:y+(i===0||i===4?Math.abs(Math.sin(u*8))*.03:0),hx:slow?0:-lunge,look:i>=3?1:-1,step:i===2?0:u*9,
+    const walk=i===0||i===4, giant=!second;
+    bear={BS,giant,jolt:giant&&walk&&!slow?Math.max(0,Math.cos(u*12)):0,x,y:y+(walk?Math.abs(Math.sin(u*(giant?6:8)))*.03*BS:0),hx:slow?0:-lunge,look:i>=3?1:-1,step:i===2?0:u*9,
       carry:second&&placed<1,open:open||(chew&&Math.sin(u*20)>.3),chew,full:!second&&bites===3};
   }
   const cmd=second?(perchT>.4?['mv heart treetop',perchT-.4]:null):(perchT>BITES[0]?['rm star',perchT-BITES[0]]:null);
@@ -149,7 +151,7 @@ const story=t=>{
 // 한 입 먹을 때마다 별의 오른쪽부터 사라진다
 const eaten=(x,y,n)=>n>2||(n>0&&Math.hypot(x-.4,y-.06)<.27)||(n>1&&Math.hypot(x-.16,y+.04)<.36);
 // 격자 밖까지 그릴 수 있는 덮어쓰기용 글자판
-const BACK={4:'#4a2a14',5:'#7a5c36',6:'#5a0f12'}; // 곰과 하트는 글자 뒤도 살짝 칠해 또렷하게
+const BACK={7:'#b5564c',4:'#4a2a14',5:'#7a5c36',6:'#5a0f12'}; // 곰과 하트는 글자 뒤도 살짝 칠해 또렷하게
 const paint=map=>{for(const [r,q,k,v] of map.values()){
   const [x,y]=at(r,q),X=Math.round(x*dpr-sw/2),Y=Math.round(y*dpr-sh/2);
   g.setTransform(1,0,0,1,0,0);g.fillStyle=BACK[k]||'#07100c';g.fillRect(X,Y,sw,sh);
@@ -157,7 +159,7 @@ const paint=map=>{for(const [r,q,k,v] of map.values()){
   }g.setTransform(dpr,0,0,dpr,0,0)};
 const rowOf=y=>Math.round(FLOOR-y*CT/V), colOf=x=>Math.round(MID+x/U);
 const drawBear=b=>{
-  const map=new Map(),parts=bearBody(b);
+  const map=new Map(),parts=bearBody(b),BS=b.BS;
   for(let r=rowOf(b.y+.32*BS);r<=rowOf(b.y-.8*BS);r++)for(let q=colOf(b.x-.75*BS);q<=colOf(b.x+.4*BS);q++){
     const x=((q-MID)*U-b.x)/BS,y=((FLOOR-r)*V/CT-b.y)/BS;let top=-9,hit=null;
     for(const [cx,cy,cz,rx,ry,rz,k] of parts){
@@ -171,10 +173,18 @@ const drawBear=b=>{
   // 눈, 코, 입은 글자를 비워서 그린다
   const hole=(x,y,w,h=1)=>{const r=rowOf(b.y+y*BS),q=colOf(b.x+(b.hx+b.look*.05+x)*BS)-(w>>1);
     for(let j=0;j<h;j++)for(let i=0;i<w;i++)map.set((r+j)+','+(q+i),[r+j,q+i,-1,0])};
-  hole(-.115,.085,2,2);hole(.115,.085,2,2);hole(0,-.02,5);hole(0,-.06,3);
-  if(b.open)hole(0,-.13,7,2);
+  const w=BS/SMALL,n=v=>Math.round(v*w);
+  hole(-.115,.085,n(2),2);hole(.115,.085,n(2),2);hole(0,-.02,n(5));hole(0,-.06,n(3));
+  if(b.open)hole(0,-.13,n(7),n(2));
+  if(b.giant){
+    const line=(x0,y0,x1,y1,wide,k)=>{for(let i=0;i<=24;i++){const e=i/24,r=rowOf(b.y+mix(y0,y1,e)*BS),q=colOf(b.x+(b.hx+b.look*.05+mix(x0,x1,e))*BS);
+      for(let j=0;j<wide;j++)map.set(r+','+(q+j),[r,q+j,k,.8])}};
+    line(-.19,.19,-.07,.14,2,-1);line(.18,.19,.06,.14,2,-1);  // 화난 눈썹
+    line(.085,.2,.165,-.075,1,7);                                 // 눈을 가로지르는 흉터
+    line(.115,-.0,.185,.0,1,7);line(.13,-.045,.2,-.045,1,7);    // 꿰맨 자국
+  }
   paint(map);
-  if(b.full){const [x,y]=at(rowOf(b.y-.44*BS),colOf(b.x));halo(glow.star,x,y,fs*9,.55)} // 별을 먹어서 배가 빛난다
+  if(b.full){const [x,y]=at(rowOf(b.y-.44*BS),colOf(b.x));halo(glow.star,x,y,fs*6.7*BS,.55)} // 별을 먹어서 배가 빛난다
   if(b.chew){const [x,y]=at(rowOf(b.y+.34*BS),colOf(b.x+.3*BS));g.font='bold 18px '+FONT;g.fillStyle='#ffe9b0';g.fillText('냠냠',Math.min(x,cv.clientWidth-24),y)}
 };
 let crumbs=[],lastBites=0;
@@ -196,7 +206,7 @@ const draw=t=>{
   }
   // 별은 좌우로 살랑살랑 돌아 언제나 별 모양이 보인다
   const b=(Math.sin(t*(slow?.6:2.4))+1)/2,sa=slow?.3:Math.sin(t*.9)*.6,sc=Math.cos(sa),ss=Math.sin(sa);
-  const now=story(t);
+  const now=story(t);jolt=(now.bear?now.bear.jolt:0)*fs*.45;
   for(const [px,y,pz,m] of starPts){
     if(eaten(px,y-STAR_Y,now.bites))continue;
     const x=px*sc+pz*ss,z=pz*sc-px*ss,row=Math.round(FLOOR-y*CT/V),col=Math.round(MID+x/U); // 윤곽이 또렷하도록 기울이지 않는다
