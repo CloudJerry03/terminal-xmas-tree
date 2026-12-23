@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>반짝이는 터미널 트리</title>
-<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. ASCII 문자로 그린 3D 트리가 천천히 회전하고, 빨간 전구와 촘촘한 문자로 된 금색 오각별이 반짝이며 눈이 내린다. Terminal-style rotating 3D ASCII Christmas tree with twinkling red lights, a gold star and falling snow.">
+<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. ASCII 문자로 그린 3D 트리가 천천히 회전하고, 빨간 전구와 촘촘한 문자로 된 금색 오각별이 반짝이며 눈이 내린다. 곰이 나타나 별을 먹고 갔다가 빨간 하트를 들고 돌아와 대신 달아 준다. Terminal-style rotating 3D ASCII Christmas tree with twinkling red lights, a gold star and falling snow.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -18,9 +18,9 @@ i{display:inline-block;width:.6em;height:1.1em;background:#b9d3c2;vertical-align
 @media(prefers-reduced-motion:reduce){i{animation:none}}
 </style></head><body>
 <p><b>~ $</b> ./tree --twinkle</p>
-<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이며 천천히 회전하고 눈이 내리는 ASCII 크리스마스 트리"></canvas></main>
+<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이며 천천히 회전하고 눈이 내리는 ASCII 크리스마스 트리. 곰이 별을 먹고 갔다가 빨간 하트를 달아 준다"></canvas></main>
 <h1>Merry Christmas</h1>
-<p><b>~ $</b> <i></i></p>
+<p><b>~ $</b> <span id="cmd"></span><i></i></p>
 <script>
 {
 // 조절용 값
@@ -28,6 +28,7 @@ const COLS=84;                 // 가로 글자 수 (클수록 촘촘함)
 const TURN=14;                 // 한 바퀴 도는 시간(초)
 const TIERS=5, LIGHTS=44;      // 층 수, 트리 전체 전구 수 (절반쯤은 뒤쪽에 가려진다)
 const SNOW=130;                // 눈송이 수
+const BEAR_AT=5, BEAR_BACK=10;  // 곰이 처음 오는 시각, 떠난 뒤 다시 올 때까지(초)
 const CHARS='.:-=+*#%@';       // 어두움 → 밝음. 같은 밝기는 늘 같은 문자
 const COLOR='255,48,44', STAR_COLOR='255,200,60';
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -60,6 +61,22 @@ for(let e=0;e<10;e++){
   for(let u=0;u<=1.001;u+=.04)for(let w=0;w<=1-u+.001;w+=.04)for(const f of[1,-1])
     starPts.push([ax*u+bx*w,STAR_Y+ay*u+by*w,f*.13*(1-u-w),e%2?.58:.92]);
 }
+// 하트: 곰이 별 대신 달아 주는 장식
+const heartPts=[];
+for(let x=-1.12;x<=1.12;x+=.04)for(let y=-1.1;y<=.95;y+=.05){
+  const lobe=1-((Math.abs(x)-.54)**2+(y-.36)**2)/.31, tip=y<.36?1-Math.abs(x)/(1.08*Math.pow(Math.max(.001,(y+1.1)/1.46),.8)):-1, q=Math.max(lobe,tip);
+  if(q>0)heartPts.push([x*.4,y*.4,.13*Math.sqrt(q),.66-.18*x+.14*y]);
+}
+const BS=1.35; // 곰 크기
+// 곰: 머리 가운데를 (0,0)으로 둔 타원체들 [x,y,z, 반지름x,y,z, 재질]
+const bearBody=b=>{
+  const w=Math.sin(b.step)*.05,h=b.hx,k=b.look*.06;
+  return [[0,-.42,-.02,.27,.27,.22,4],[0,-.44,.12,.17,.18,.12,5],
+    [-.27,b.carry?-.12:-.3+w,.06,.09,b.carry?.17:.13,.1,4],[.27,-.3-w,.06,.09,.13,.1,4],
+    [-.15,-.68+Math.max(0,w),.06,.11,.09,.12,4],[.15,-.68+Math.max(0,-w),.06,.11,.09,.12,4],
+    [h-.18,.19,0,.09,.09,.08,4],[h+.18,.19,0,.09,.09,.08,4],[h-.18,.19,.06,.045,.05,.05,5],[h+.18,.19,.06,.045,.05,.05,5],
+    [h,0,.06,.26,.22,.22,4],[h+k,-.08,.22,.12,.085,.1,5]];
+};
 // 눈: 위치는 화면 비율로 저장, d=가까운 정도
 const flakes=Array.from({length:SNOW},()=>{const d=Math.random()**1.8;
   return {x:Math.random(),y:Math.random(),d,v:.035+.075*d,w:rnd(.3,.9),ph:rnd(0,6.28),ch:d>.55?'*':d>.2?'+':'.'}});
@@ -78,7 +95,8 @@ const glowOf=k=>{const s=document.createElement('canvas');s.width=s.height=128;c
   q.addColorStop(0,`rgba(${k},.75)`);q.addColorStop(.3,`rgba(${k},.28)`);q.addColorStop(1,`rgba(${k},0)`);x.fillStyle=q;x.fillRect(0,0,128,128);return s};
 glow.red=glowOf(COLOR);glow.star=glowOf(STAR_COLOR);glow.snow=glowOf('225,240,255');
 const L=CHARS.length;
-const INK=[v=>`hsl(${150-v*14} 58% ${11+v*47}%)`,v=>`hsl(26 45% ${14+v*36}%)`,v=>`hsl(165 12% ${16+v*66}%)`,v=>`hsl(${38+v*12} 95% ${22+v*56}%)`];
+const INK=[v=>`hsl(${150-v*14} 58% ${11+v*47}%)`,v=>`hsl(26 45% ${14+v*36}%)`,v=>`hsl(165 12% ${16+v*66}%)`,v=>`hsl(${38+v*12} 95% ${22+v*56}%)`,
+  v=>`hsl(${24+v*6} 55% ${15+v*42}%)`,v=>`hsl(36 60% ${30+v*50}%)`,v=>`hsl(${358+v*4} 88% ${22+v*46}%)`];
 const size=()=>{
   const m=cv.parentElement.getBoundingClientRect(),W=m.width,H=m.height;if(!W||!H)return; // 트리는 main 안에, 눈은 화면 전체에
   dpr=Math.min(devicePixelRatio||1,3);
@@ -105,6 +123,62 @@ const snow=(t,near)=>{
   }
   g.globalAlpha=1;
 };
+// 이야기: 걸어오기 → 오르기 → 꼭대기에서 할 일 → 내려가기 → 떠나기
+const STEPS=[2,2.2,2.8,1.6,2], VISIT=STEPS.reduce((a,b)=>a+b), BACK_AT=BEAR_AT+VISIT+BEAR_BACK, BITES=[.6,1.2,1.8];
+const ease=v=>v*v*(3-2*v), mix=(a,b,v)=>a+(b-a)*v, clamp=v=>Math.max(0,Math.min(1,v));
+const PERCH=[.64,STAR_Y], GROUND=[.95,.98];
+const story=t=>{
+  const second=t>=BACK_AT, u=t-(second?BACK_AT:BEAR_AT), away=cv.clientWidth/2/cw*U+.6;
+  const perchT=u-STEPS[0]-STEPS[1];             // 꼭대기에 도착한 뒤 지난 시간
+  const bites=second?3:BITES.filter(b=>perchT>=b).length;
+  const placed=second?ease(clamp((perchT-.4)/.9)):0;
+  let bear=null;
+  if(u>=0&&u<VISIT){
+    let i=0,q=u;while(q>=STEPS[i])q-=STEPS[i++];
+    const e=ease(q/STEPS[i]),path=[[[away,GROUND[1]],GROUND],[GROUND,PERCH],[PERCH,PERCH],[PERCH,GROUND],[GROUND,[away,GROUND[1]]]][i];
+    const [x,y]=slow?PERCH:[mix(path[0][0],path[1][0],e),mix(path[0][1],path[1][1],e)];
+    let lunge=0,open=false;
+    if(i===2&&!second)BITES.forEach((b,k)=>{const w=clamp(1-Math.abs(q-b)/.28);lunge=Math.max(lunge,w*(.18+k*.1));if(w>0&&q<b)open=true});
+    const chew=!second&&i===2&&q>BITES[0]&&!open;
+    bear={x,y:y+(i===0||i===4?Math.abs(Math.sin(u*8))*.03:0),hx:slow?0:-lunge,look:i>=3?1:-1,step:i===2?0:u*9,
+      carry:second&&placed<1,open:open||(chew&&Math.sin(u*20)>.3),chew,full:!second&&bites===3};
+  }
+  const cmd=second?(perchT>.4?['mv heart treetop',perchT-.4]:null):(perchT>BITES[0]?['rm star',perchT-BITES[0]]:null);
+  return {bear,bites,placed,heart:second&&(bear||placed===1),cmd:cmd?cmd[0].slice(0,slow?99:Math.floor(cmd[1]*14)):''};
+};
+// 한 입 먹을 때마다 별의 오른쪽부터 사라진다
+const eaten=(x,y,n)=>n>2||(n>0&&Math.hypot(x-.4,y-.06)<.27)||(n>1&&Math.hypot(x-.16,y+.04)<.36);
+// 격자 밖까지 그릴 수 있는 덮어쓰기용 글자판
+const BACK={4:'#4a2a14',5:'#7a5c36',6:'#5a0f12'}; // 곰과 하트는 글자 뒤도 살짝 칠해 또렷하게
+const paint=map=>{for(const [r,q,k,v] of map.values()){
+  const [x,y]=at(r,q),X=Math.round(x*dpr-sw/2),Y=Math.round(y*dpr-sh/2);
+  g.setTransform(1,0,0,1,0,0);g.fillStyle=BACK[k]||'#07100c';g.fillRect(X,Y,sw,sh);
+  if(k>=0)g.drawImage(atlas[k*L+Math.max(0,Math.min(L-1,Math.round(v*(L-1))))],X,Y);
+  }g.setTransform(dpr,0,0,dpr,0,0)};
+const rowOf=y=>Math.round(FLOOR-y*CT/V), colOf=x=>Math.round(MID+x/U);
+const drawBear=b=>{
+  const map=new Map(),parts=bearBody(b);
+  for(let r=rowOf(b.y+.32*BS);r<=rowOf(b.y-.8*BS);r++)for(let q=colOf(b.x-.75*BS);q<=colOf(b.x+.4*BS);q++){
+    const x=((q-MID)*U-b.x)/BS,y=((FLOOR-r)*V/CT-b.y)/BS;let top=-9,hit=null;
+    for(const [cx,cy,cz,rx,ry,rz,k] of parts){
+      const X=(x-cx)/rx,Y=(y-cy)/ry,d=1-X*X-Y*Y;if(d<0)continue;
+      const c=Math.sqrt(d),z=cz+rz*c;if(z<=top)continue;
+      const nx=X/rx,ny=Y/ry,nz=c/rz,n=Math.hypot(nx,ny,nz);
+      top=z;hit=[r,q,k,.3+.55*Math.max(0,(-.45*nx+.5*ny+.74*nz)/n)+.2*(c-.4)];
+    }
+    if(hit)map.set(r+','+q,hit);
+  }
+  // 눈, 코, 입은 글자를 비워서 그린다
+  const hole=(x,y,w,h=1)=>{const r=rowOf(b.y+y*BS),q=colOf(b.x+(b.hx+b.look*.05+x)*BS)-(w>>1);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)map.set((r+j)+','+(q+i),[r+j,q+i,-1,0])};
+  hole(-.115,.085,2,2);hole(.115,.085,2,2);hole(0,-.02,5);hole(0,-.06,3);
+  if(b.open)hole(0,-.13,7,2);
+  paint(map);
+  if(b.full){const [x,y]=at(rowOf(b.y-.44*BS),colOf(b.x));halo(glow.star,x,y,fs*9,.55)} // 별을 먹어서 배가 빛난다
+  if(b.chew){const [x,y]=at(rowOf(b.y+.34*BS),colOf(b.x+.3*BS));g.font='bold 18px '+FONT;g.fillStyle='#ffe9b0';g.fillText('냠냠',Math.min(x,cv.clientWidth-24),y)}
+};
+let crumbs=[],lastBites=0;
+const cmd=document.getElementById('cmd');
 let glints=[];
 const draw=t=>{
   const rot=slow?.4:t/TURN*Math.PI*2,c=Math.cos(rot),s=Math.sin(rot);
@@ -122,7 +196,9 @@ const draw=t=>{
   }
   // 별은 좌우로 살랑살랑 돌아 언제나 별 모양이 보인다
   const b=(Math.sin(t*(slow?.6:2.4))+1)/2,sa=slow?.3:Math.sin(t*.9)*.6,sc=Math.cos(sa),ss=Math.sin(sa);
+  const now=story(t);
   for(const [px,y,pz,m] of starPts){
+    if(eaten(px,y-STAR_Y,now.bites))continue;
     const x=px*sc+pz*ss,z=pz*sc-px*ss,row=Math.round(FLOOR-y*CT/V),col=Math.round(MID+x/U); // 윤곽이 또렷하도록 기울이지 않는다
     if(row<0||row>=ROWS)continue;
     const d=z*CT+1.5,i=row*COLS+col;if(d<=depth[i])continue; // +1.5: 항상 트리보다 앞
@@ -131,7 +207,7 @@ const draw=t=>{
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
   g.setTransform(dpr,0,0,dpr,0,0);g.textAlign='center';g.textBaseline='middle';
   const starY=oy+(FLOOR-STAR_Y*CT/V+.5)*lh;
-  halo(glow.star,ox,starY,fs*(9+b*4),.35+b*.4);
+  halo(glow.star,ox,starY,fs*(9+b*4),(.35+b*.4)*(1-now.bites/3));
   snow(t,false);
   g.setTransform(1,0,0,1,0,0);
   for(let i=0;i<N;i++)if(tone[i]>=0){const [x,y]=at(i/COLS|0,i%COLS);g.drawImage(atlas[tone[i]],Math.round(x*dpr-sw/2),Math.round(y*dpr-sh/2))}
@@ -151,10 +227,24 @@ const draw=t=>{
     glints=glints.filter(p=>t-p.b<.6);
     for(const p of glints){const f=front(p);if(f)text('*',f.r,f.q,'#f4fff8',Math.sin((t-p.b)/.6*Math.PI)*f.e,1.2)}
   }
+  if(now.bear)drawBear(now.bear);
+  if(now.heart){
+    const o=now.bear||{x:0,y:0},p=now.placed,hx=mix(o.x-.52,0,p),hy=mix(o.y-.02,STAR_Y,p),map=new Map();
+    const a=slow?0:Math.sin(t*.9)*.6*p,[x,y]=at(rowOf(hy),colOf(hx));
+    halo(glow.red,x,y,fs*(9+b*4),.4+b*.4);
+    for(const [X,Y,Z,m] of heartPts){const r=rowOf(hy+Y),q=colOf(hx+X*Math.cos(a)+Z*Math.sin(a));map.set(r+','+q,[r,q,6,m-.1+.3*b])}
+    paint(map);
+  }
+  // 별 부스러기
+  if(now.bites>lastBites&&!slow)for(let i=0;i<12;i++)crumbs.push({x:rnd(-.1,.35),y:STAR_Y+rnd(-.15,.15),vx:rnd(-.5,.5),vy:rnd(0,.7),b:t});
+  lastBites=now.bites;crumbs=crumbs.filter(p=>t-p.b<1.3);
+  for(const p of crumbs){const a=t-p.b;text('*',rowOf(p.y+p.vy*a-1.1*a*a),colOf(p.x+p.vx*a),'#ffd75e',1-a/1.3,1.3)}
+  if(cmd.textContent!==now.cmd)cmd.textContent=now.cmd;
   snow(t,true);
 };
-let last=0;
-const loop=ms=>{if(ms-last>30&&fs){last=ms;draw(ms/1000)}requestAnimationFrame(loop)};
+let last=0,clock=0; // 탭이 가려진 동안에는 이야기도 멈춘다
+const loop=ms=>{if(ms-last>30&&fs){clock+=Math.min(.1,(ms-last)/1000);last=ms;draw(clock)}requestAnimationFrame(loop)};
+addEventListener('click',()=>{clock=0;lastBites=0;crumbs=[];glints=[]}); // 누르면 처음부터 다시
 const ro=new ResizeObserver(size);ro.observe(cv);size();requestAnimationFrame(loop);
 }
 </script></body></html>
