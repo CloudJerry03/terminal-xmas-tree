@@ -24,7 +24,7 @@ i{display:inline-block;width:.6em;height:1.1em;background:#b9d3c2;vertical-align
 <script>
 {
 // 조절용 값
-const ROWS=27, HALF=23, TIERS=4, LIGHTS=85;
+const ROWS=27, HALF=23, TIERS=4, LIGHTS=32;
 const COLORS=['255,48,44'], STAR_COLOR='255,200,60'; // 전구 색(여러 개 넣으면 섞임), 별빛 색
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FONT='ui-monospace,Menlo,Consolas,monospace';
@@ -44,7 +44,7 @@ for(let r=0;r<ROWS;r++){const w=half(r);
 // 전구는 서로 너무 붙지 않게 배치
 const lights=[];
 for(let n=0;n<6000&&lights.length<LIGHTS;n++){const p=pick(spots);
-  if(lights.every(q=>Math.hypot((q.c-p.c)*.6,q.r-p.r)>1.75))
+  if(lights.every(q=>Math.hypot((q.c-p.c)*.6,q.r-p.r)>2.8))
     lights.push({...p,k:Math.random()*COLORS.length|0,ch:pick('o@O*'),sp:rnd(1.3,3.6),ph:rnd(0,6.28)});}
 const lit=new Set(lights.map(p=>p.r+','+p.c));
 
