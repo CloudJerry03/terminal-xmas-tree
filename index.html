@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>반짝이는 터미널 트리</title>
-<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. 초록색 ASCII 문자로 그린 트리 위에서 빨간 전구와 금색 별이 각자 다른 박자로 반짝인다. Terminal-style ASCII Christmas tree with twinkling red lights and a gold star on a dark screen.">
+<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. ASCII 문자로 그린 3D 트리가 천천히 회전하고 빨간 전구와 금색 별이 각자 다른 박자로 반짝인다. Terminal-style rotating 3D ASCII Christmas tree with twinkling red lights and a gold star on a dark screen.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -18,78 +18,109 @@ i{display:inline-block;width:.6em;height:1.1em;background:#b9d3c2;vertical-align
 @media(prefers-reduced-motion:reduce){i{animation:none}}
 </style></head><body>
 <p><b>~ $</b> ./tree --twinkle</p>
-<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이는 ASCII 크리스마스 트리"></canvas></main>
+<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이며 천천히 회전하는 ASCII 크리스마스 트리"></canvas></main>
 <h1>Merry Christmas</h1>
 <p><b>~ $</b> <i></i></p>
 <script>
 {
 // 조절용 값
-const ROWS=27, HALF=23, TIERS=4, LIGHTS=32;
-const COLORS=['255,48,44'], STAR_COLOR='255,200,60'; // 전구 색(여러 개 넣으면 섞임), 별빛 색
+const COLS=84;                 // 가로 글자 수 (클수록 촘촘함)
+const TURN=14;                 // 한 바퀴 도는 시간(초)
+const TIERS=5, LIGHTS=44;      // 층 수, 트리 전체 전구 수 (절반쯤은 뒤쪽에 가려진다)
+const CHARS='.:-=+*#%@';       // 어두움 → 밝음. 같은 밝기는 늘 같은 문자
+const COLOR='255,48,44', STAR_COLOR='255,200,60';
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FONT='ui-monospace,Menlo,Consolas,monospace';
-const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
+const rnd=(a,b)=>a+Math.random()*(b-a);
 
-// 트리 모양: 층마다 좁게 시작해 넓게 퍼진다
-const half=r=>{const h=ROWS/TIERS,i=Math.min(TIERS-1,r/h|0),f=(r-Math.ceil(i*h))/(h-1),w=HALF*(i+1.2)/(TIERS+.2);
-  return Math.round(w*((i?.5:0)+(i?.5:1)*Math.min(1,f)))};
-const leaves=[],spots=[];
-for(let r=0;r<ROWS;r++){const w=half(r);
-  for(let c=-w;c<=w;c++){
-    const edge=Math.abs(c)===w&&w>0, x=c/(w+1);
-    const l=(edge?44:33)-x*9+rnd(-9,9);
-    leaves.push({r,c,ch:edge?(c<0?'/':'\\'):pick('**++^~%&x<>'),s:`hsl(${rnd(138,156)} 55% ${l}%)`});
-    if(!edge&&r>1)spots.push({r,c});
-  }}
-// 전구는 서로 너무 붙지 않게 배치
+// 3D 모양: 점 = [x, y(높이), z, 법선x, 법선z, 무늬 밝기, 재질]
+const TOP=2.55, BOTTOM=.42, DISC=1.28, TILT=.27, SPAN=2.62;
+const U=SPAN/COLS, V=U*1.02/.6, ST=Math.sin(TILT), CT=Math.cos(TILT);
+const ROWS=Math.ceil((TOP*CT+DISC*ST*1.1)/V)+1, MID=COLS>>1, FLOOR=ROWS-Math.ceil(DISC*ST/V)-1;
+const surface=(i,t,a)=>{             // i층, t=0(위)~1(아래 끝), a=각도
+  const h=(TOP-BOTTOM)/TIERS, yb=TOP-h*(i+1), yt=Math.min(TOP,yb+h*1.55), R=(i+1.15)/(TIERS+.15);
+  const n=7+i*2, bough=Math.cos(n*a+i*1.7), r=R*((i?.42:0)+(i?.58:1)*t)*(1+.1*bough*t);
+  return {r, y:yt+(yb-yt)*t-.035*bough*t, m:.23*bough+.55*(t-.68)};
+};
+const pts=[];
+const add=(r,y,a,m,k)=>pts.push([r*Math.cos(a),y,r*Math.sin(a),Math.cos(a),Math.sin(a),m,k]);
+for(let i=0;i<TIERS;i++)for(let t=0;t<=1;t+=.022){
+  const n=Math.max(8,Math.ceil(surface(i,t,0).r*6.3/U*1.5));
+  for(let j=0;j<n;j++){const a=j/n*Math.PI*2,s=surface(i,t,a);add(s.r,s.y,a,s.m,0)}
+}
+for(let y=0;y<BOTTOM+.1;y+=V*.7)for(let j=0;j<60;j++)add(.13,y,j/60*Math.PI*2,j%10<5?.1:-.1,1);
+for(let r=.02;r<=DISC;r+=U*.8){const n=Math.ceil(r*6.3/U*1.3);
+  for(let j=0;j<n;j++){const a=j/n*Math.PI*2;add(r,0,a,.13*Math.cos(6*a+r*7)+.1*Math.cos(r*26),2)}}
+
+// 전구: 층 위에 서로 떨어지게 붙인다
 const lights=[];
-for(let n=0;n<6000&&lights.length<LIGHTS;n++){const p=pick(spots);
-  if(lights.every(q=>Math.hypot((q.c-p.c)*.6,q.r-p.r)>2.8))
-    lights.push({...p,k:Math.random()*COLORS.length|0,ch:pick('o@O*'),sp:rnd(1.3,3.6),ph:rnd(0,6.28)});}
-const lit=new Set(lights.map(p=>p.r+','+p.c));
+const spot=()=>{const i=Math.min(TIERS-1,Math.sqrt(Math.random())*TIERS|0),t=rnd(.5,.97),a=rnd(0,6.283),s=surface(i,t,a);
+  return {x:s.r*Math.cos(a)*1.02,y:s.y,z:s.r*Math.sin(a)*1.02}};
+for(let n=0;n<8000&&lights.length<LIGHTS;n++){const p=spot();
+  if(lights.every(q=>Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)>.25))lights.push({...p,sp:rnd(1.3,3.6),ph:rnd(0,6.28)})}
 
-const cv=document.getElementById('tree'),g=cv.getContext('2d'),base=document.createElement('canvas');
-let fs,cw,lh,ox,oy,dpr,glow=[];
-const at=(r,c)=>[ox+c*cw,oy+(r+3.5)*lh];
-const put=(x,ch,r,c,s)=>{x.fillStyle=s;x.fillText(ch,...at(r,c))};
-const setup=x=>{x.setTransform(dpr,0,0,dpr,0,0);x.font=`bold ${fs}px ${FONT}`;x.textAlign='center';x.textBaseline='middle'};
+const cv=document.getElementById('tree'),g=cv.getContext('2d');
+const N=COLS*ROWS,depth=new Float32Array(N),tone=new Int16Array(N);
+let fs=0,cw,lh,ox,oy,dpr,sw,sh,atlas=[],glow={};
+const glowOf=k=>{const s=document.createElement('canvas');s.width=s.height=128;const x=s.getContext('2d'),q=x.createRadialGradient(64,64,0,64,64,64);
+  q.addColorStop(0,`rgba(${k},.75)`);q.addColorStop(.3,`rgba(${k},.28)`);q.addColorStop(1,`rgba(${k},0)`);x.fillStyle=q;x.fillRect(0,0,128,128);return s};
+glow.red=glowOf(COLOR);glow.star=glowOf(STAR_COLOR);
+const L=CHARS.length;
+const INK=[v=>`hsl(${150-v*14} 58% ${11+v*47}%)`,v=>`hsl(26 45% ${14+v*36}%)`,v=>`hsl(165 12% ${16+v*66}%)`];
 const size=()=>{
   const W=cv.clientWidth,H=cv.clientHeight-56;if(!W||H<=0)return; // 위 56px는 별빛이 번질 자리
   dpr=Math.min(devicePixelRatio||1,3);
-  fs=Math.min(W/((HALF*2+3)*.6),H/((ROWS+8)*1.02));cw=fs*.6;lh=fs*1.02;
-  ox=W/2;oy=56+(H-(ROWS+7)*lh)/2;
-  cv.width=base.width=W*dpr;cv.height=base.height=(H+56)*dpr;
-  const b=base.getContext('2d');setup(b);
-  for(const p of leaves)if(!lit.has(p.r+','+p.c))put(b,p.ch,p.r,p.c,p.s);
-  for(let r=0;r<3;r++)for(let c=-3;c<=3;c++)put(b,Math.abs(c)===3?'|':pick('#|H'),ROWS+r,c,`hsl(26 45% ${36-c*3}%)`);
-  for(let c=-HALF;c<=HALF;c++)if(Math.abs(c)<HALF-4||c%2)put(b,pick('~-_'),ROWS+3,c,'#8fb0a0');
-  glow=[...COLORS,STAR_COLOR].map(k=>{const s=document.createElement('canvas');s.width=s.height=128;const x=s.getContext('2d'),q=x.createRadialGradient(64,64,0,64,64,64);
-    q.addColorStop(0,`rgba(${k},.75)`);q.addColorStop(.3,`rgba(${k},.28)`);q.addColorStop(1,`rgba(${k},0)`);x.fillStyle=q;x.fillRect(0,0,128,128);return s});
+  fs=Math.min(W/(COLS*.6),H/((ROWS+5)*1.02));cw=fs*.6;lh=fs*1.02;
+  ox=W/2;oy=56+(H-(ROWS+5)*lh)/2+5*lh;
+  cv.width=W*dpr;cv.height=(H+56)*dpr;
+  // 글자를 미리 그려 두고 매 장면에서는 붙이기만 한다
+  sw=Math.ceil(cw*dpr)+2;sh=Math.ceil(lh*dpr)+2;
+  atlas=INK.flatMap(ink=>[...CHARS].map((ch,l)=>{const s=document.createElement('canvas');s.width=sw;s.height=sh;const x=s.getContext('2d');
+    x.font=`bold ${fs*dpr}px ${FONT}`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=ink(l/(L-1));x.fillText(ch,sw/2,sh/2);return s}));
 };
-const halo=(k,r,c,rad,a)=>{const [x,y]=at(r,c);g.globalAlpha=a;g.drawImage(glow[k],x-rad,y-rad,rad*2,rad*2);g.globalAlpha=1};
-const STAR=[[-3,-2,'\\'],[-3,0,'|'],[-3,2,'/'],[-2,-4,'-'],[-2,-2,'='],[-2,2,'='],[-2,4,'-'],[-1,-2,'/'],[-1,0,'|'],[-1,2,'\\']];
+const at=(r,c)=>[ox+(c-MID)*cw,oy+(r+.5)*lh];
+const text=(ch,r,c,color,a,k=1)=>{const [x,y]=at(r,c);g.globalAlpha=a;g.font=`bold ${fs*k}px ${FONT}`;g.fillStyle=color;g.fillText(ch,x,y);g.globalAlpha=1};
+const halo=(img,x,y,rad,a)=>{g.globalAlpha=a;g.drawImage(img,x-rad,y-rad,rad*2,rad*2);g.globalAlpha=1};
+const cell=(x,y,z)=>[Math.round(FLOOR-(y*CT-z*ST)/V),Math.round(MID+x/U)];
+const STAR=[[-1,-2,'\\'],[-1,0,'|'],[-1,2,'/'],[0,-4,'-'],[0,-2,'='],[0,2,'='],[0,4,'-'],[1,-2,'/'],[1,0,'|'],[1,2,'\\']];
 let glints=[];
 const draw=t=>{
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.drawImage(base,0,0);setup(g);
-  // 전구: 은은하게 켜져 있다가 각자 박자로 확 밝아진다
+  const rot=slow?.4:t/TURN*Math.PI*2,c=Math.cos(rot),s=Math.sin(rot);
+  const turn=p=>[p.x*c+p.z*s,p.y,p.z*c-p.x*s];
+  depth.fill(-9);tone.fill(-1);
+  for(const [px,y,pz,nx,nz,m,k] of pts){
+    const x=px*c+pz*s,z=pz*c-px*s,row=Math.round(FLOOR-(y*CT-z*ST)/V),col=Math.round(MID+x/U);
+    if(row<0||row>=ROWS||col<0||col>=COLS)continue;
+    const d=z*CT+y*ST,i=row*COLS+col;if(d<=depth[i])continue;
+    depth[i]=d;
+    let v;
+    if(k===2)v=.5+m-.38*Math.max(0,1-Math.hypot(x-.18,z)/.95)-.25*Math.max(0,Math.hypot(x,z)-1.05)/.23; // 눈밭 + 트리 그림자
+    else v=.2+.62*Math.max(0,-.45*(nx*c+nz*s)+.68*(nz*c-nx*s)+.16)+m; // 왼쪽 위에서 오는 빛
+    tone[i]=k*L+Math.max(0,Math.min(L-1,Math.round(v*(L-1))));
+  }
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+  for(let i=0;i<N;i++)if(tone[i]>=0){const [x,y]=at(i/COLS|0,i%COLS);g.drawImage(atlas[tone[i]],Math.round(x*dpr-sw/2),Math.round(y*dpr-sh/2))}
+  g.setTransform(dpr,0,0,dpr,0,0);g.textAlign='center';g.textBaseline='middle';
+  // 앞쪽에 있는 점만 보이게 한다
+  const front=p=>{const [x,y,z]=turn(p),[r,q]=cell(x,y,z),i=r*COLS+q;return r>=0&&q>=0&&q<COLS&&z*CT+y*ST>depth[i]-.06?{r,q,e:Math.max(0,Math.min(1,z*5+.6))}:null};
   for(const p of lights){
-    const v=Math.pow((Math.sin(t*p.sp*(slow?.3:1)+p.ph)+1)/2,2.2);
-    halo(p.k,p.r,p.c,fs*(1+v*1.7),v);
-    g.globalAlpha=.32+.68*v;put(g,p.ch,p.r,p.c,`rgb(${COLORS[p.k]})`);
-    if(v>.8){g.globalAlpha=(v-.8)*4.5;put(g,p.ch,p.r,p.c,'#ffd2cc')}
-    g.globalAlpha=1;
+    const f=front(p);if(!f)continue;
+    const v=Math.pow((Math.sin(t*p.sp*(slow?.3:1)+p.ph)+1)/2,2.2),[x,y]=at(f.r,f.q);
+    halo(glow.red,x,y,fs*(1.8+v*2.6),v*f.e);
+    text('@',f.r,f.q,`rgb(${COLOR})`,(.45+.55*v)*f.e,1.35);
+    if(v>.8)text('@',f.r,f.q,'#ffd2cc',(v-.8)*4.5*f.e,1.35);
   }
   // 잎 사이로 스치는 하얀 반짝임
   if(!slow){
-    if(glints.length<9&&Math.random()<.4)glints.push({...pick(spots),b:t,k:pick('+*')});
+    if(glints.length<12&&Math.random()<.4)glints.push({...spot(),b:t});
     glints=glints.filter(p=>t-p.b<.6);
-    for(const p of glints)if(!lit.has(p.r+','+p.c)){g.globalAlpha=Math.sin((t-p.b)/.6*Math.PI);put(g,p.k,p.r,p.c,'#f4fff8')}
-    g.globalAlpha=1;
+    for(const p of glints){const f=front(p);if(f)text('*',f.r,f.q,'#f4fff8',Math.sin((t-p.b)/.6*Math.PI)*f.e,1.2)}
   }
-  const s=(Math.sin(t*(slow?.6:2.4))+1)/2;
-  halo(COLORS.length,-2,0,fs*(3.2+s*1.3),.55+s*.45);
-  g.globalAlpha=.4+.6*s;for(const [r,c,ch] of STAR)put(g,ch,r,c,'#ffd75e');
-  g.globalAlpha=1;put(g,'*',-2,0,'#fffbe0');
+  const b=(Math.sin(t*(slow?.6:2.4))+1)/2,k=1.6,[X,Y]=[ox,oy-lh*.9];
+  halo(glow.star,X,Y,fs*k*(3.2+b*1.3),.55+b*.45);
+  g.font=`bold ${fs*k}px ${FONT}`;g.fillStyle='#ffd75e';g.globalAlpha=.4+.6*b;
+  for(const [r,q,ch] of STAR)g.fillText(ch,X+q*cw*k,Y+r*lh*k);
+  g.globalAlpha=1;g.fillStyle='#fffbe0';g.fillText('*',X,Y);
 };
 let last=0;
 const loop=ms=>{if(ms-last>30&&fs){last=ms;draw(ms/1000)}requestAnimationFrame(loop)};
