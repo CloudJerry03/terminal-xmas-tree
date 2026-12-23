@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>반짝이는 터미널 트리</title>
-<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. 초록색 ASCII 문자로 그린 트리 위에서 색색의 전구와 꼭대기 별이 각자 다른 박자로 반짝인다. Terminal-style ASCII Christmas tree with twinkling lights on a dark screen.">
+<meta name="claude:search" content="터미널 화면처럼 보이는 크리스마스 트리. 초록색 ASCII 문자로 그린 트리 위에서 빨간 전구와 금색 별이 각자 다른 박자로 반짝인다. Terminal-style ASCII Christmas tree with twinkling red lights and a gold star on a dark screen.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark}
@@ -18,14 +18,14 @@ i{display:inline-block;width:.6em;height:1.1em;background:#b9d3c2;vertical-align
 @media(prefers-reduced-motion:reduce){i{animation:none}}
 </style></head><body>
 <p><b>~ $</b> ./tree --twinkle</p>
-<main><canvas id="tree" role="img" aria-label="색색의 전구가 반짝이는 ASCII 크리스마스 트리"></canvas></main>
+<main><canvas id="tree" role="img" aria-label="빨간 전구가 반짝이는 ASCII 크리스마스 트리"></canvas></main>
 <h1>Merry Christmas</h1>
 <p><b>~ $</b> <i></i></p>
 <script>
 {
 // 조절용 값
 const ROWS=27, HALF=23, TIERS=4, LIGHTS=85;
-const COLORS=['255,72,66','255,200,60','80,190,255','255,120,200','255,245,220'];
+const COLORS=['255,48,44'], STAR_COLOR='255,200,60'; // 전구 색(여러 개 넣으면 섞임), 별빛 색
 const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FONT='ui-monospace,Menlo,Consolas,monospace';
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
@@ -63,7 +63,7 @@ const size=()=>{
   for(const p of leaves)if(!lit.has(p.r+','+p.c))put(b,p.ch,p.r,p.c,p.s);
   for(let r=0;r<3;r++)for(let c=-3;c<=3;c++)put(b,Math.abs(c)===3?'|':pick('#|H'),ROWS+r,c,`hsl(26 45% ${36-c*3}%)`);
   for(let c=-HALF;c<=HALF;c++)if(Math.abs(c)<HALF-4||c%2)put(b,pick('~-_'),ROWS+3,c,'#8fb0a0');
-  glow=COLORS.map(k=>{const s=document.createElement('canvas');s.width=s.height=128;const x=s.getContext('2d'),q=x.createRadialGradient(64,64,0,64,64,64);
+  glow=[...COLORS,STAR_COLOR].map(k=>{const s=document.createElement('canvas');s.width=s.height=128;const x=s.getContext('2d'),q=x.createRadialGradient(64,64,0,64,64,64);
     q.addColorStop(0,`rgba(${k},.75)`);q.addColorStop(.3,`rgba(${k},.28)`);q.addColorStop(1,`rgba(${k},0)`);x.fillStyle=q;x.fillRect(0,0,128,128);return s});
 };
 const halo=(k,r,c,rad,a)=>{const [x,y]=at(r,c);g.globalAlpha=a;g.drawImage(glow[k],x-rad,y-rad,rad*2,rad*2);g.globalAlpha=1};
@@ -76,7 +76,7 @@ const draw=t=>{
     const v=Math.pow((Math.sin(t*p.sp*(slow?.3:1)+p.ph)+1)/2,2.2);
     halo(p.k,p.r,p.c,fs*(1+v*1.7),v);
     g.globalAlpha=.32+.68*v;put(g,p.ch,p.r,p.c,`rgb(${COLORS[p.k]})`);
-    if(v>.8){g.globalAlpha=(v-.8)*4.5;put(g,p.ch,p.r,p.c,'#fff')}
+    if(v>.8){g.globalAlpha=(v-.8)*4.5;put(g,p.ch,p.r,p.c,'#ffd2cc')}
     g.globalAlpha=1;
   }
   // 잎 사이로 스치는 하얀 반짝임
@@ -87,7 +87,7 @@ const draw=t=>{
     g.globalAlpha=1;
   }
   const s=(Math.sin(t*(slow?.6:2.4))+1)/2;
-  halo(1,-2,0,fs*(3.2+s*1.3),.55+s*.45);
+  halo(COLORS.length,-2,0,fs*(3.2+s*1.3),.55+s*.45);
   g.globalAlpha=.4+.6*s;for(const [r,c,ch] of STAR)put(g,ch,r,c,'#ffd75e');
   g.globalAlpha=1;put(g,'*',-2,0,'#fffbe0');
 };
